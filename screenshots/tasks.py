@@ -10,7 +10,10 @@ from .utils import take_screenshot
 
 @shared_task
 def capture_screenshot_task(screenshot_id, url, full_page=True):
-    screenshot = Screenshot.objects.get(pk=screenshot_id)
+    records = Screenshot.objects.filter(pk=screenshot_id)
+    screenshot = records.first()
+    if screenshot is None:
+        return None
 
     try:
         image = take_screenshot(url, full_page=full_page)
@@ -19,10 +22,14 @@ def capture_screenshot_task(screenshot_id, url, full_page=True):
             ContentFile(image),
             save=False,
         )
-        screenshot.status = STATUS_SUCCESS
-        screenshot.save()
+        # The capture can finish after the user has deleted its row.
+        if not records.update(
+            file=screenshot.file.name, status=STATUS_SUCCESS, updated_at=timezone.now(),
+        ):
+            screenshot.file.delete(save=False)
+            return None
     except Exception:
-        Screenshot.objects.filter(pk=screenshot_id).update(
+        records.update(
             status=STATUS_FAILED,
             updated_at=timezone.now(),
         )

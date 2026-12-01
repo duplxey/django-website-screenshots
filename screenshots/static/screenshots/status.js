@@ -3,6 +3,10 @@ async function updateScreenshot(row) {
         const response = await fetch(row.dataset.statusUrl, {
             cache: "no-store",
         });
+        if (response.status === 404) {
+            row.remove();
+            return;
+        }
         if (!response.ok) {
             throw new Error("Could not check screenshot status");
         }
